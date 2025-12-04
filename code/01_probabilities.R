@@ -49,14 +49,14 @@ fig_combine <- read_rds("intermediate/gam_smoothed_probability_boot.rds") %>%
          country=factor(country, levels=c("sweden", "japan"), labels=c("Sweden", "Japan")),
          group=case_when(status_start==status_end ~ "Remaining",
                          status_end==3 ~ "Death",
-                         status_start==1 ~ "Dementia incidence") %>%
-           factor(levels=c("Dementia incidence", "Death", "Remaining")),
+                         status_start==1 ~ "Dementia diagnosis") %>%
+           factor(levels=c("Dementia diagnosis", "Death", "Remaining")),
          status_start=factor(status_start),
          conf.low=case_when(conf.low<0 & group!="Remaining" ~ 0,
                             conf.low<40 & group=="Remaining" ~ 40,
                             TRUE ~ conf.low),
          conf.high=case_when(group=="Death" & conf.high>40 ~ 40, 
-                             group=="Dementia incidence" & conf.high>8 ~ 8,
+                             group=="Dementia diagnosis" & conf.high>8 ~ 8,
                              TRUE ~ conf.high)) %>%
   {. ->> forlook} %>%
   ggplot(data=., aes(y=p, x=age, group=paste0(status_start, country), linetype=country)) +
@@ -70,7 +70,7 @@ fig_combine <- read_rds("intermediate/gam_smoothed_probability_boot.rds") %>%
   labs(y="Probability, %", x="Age", fill="From", color="From", linetype="Country")+
   facet_grid2(sex~group, scales = "free", independent = "all") +
   scale_y_facet(
-    group %in% c("Dementia incidence"), limits = c(0, 8), breaks = seq(0, 8, 1), expand = c(0,0)
+    group %in% c("Dementia diagnosis"), limits = c(0, 8), breaks = seq(0, 8, 1), expand = c(0,0)
   ) +
   scale_y_facet(
     group %in% c("Death"), limits = c(0, 40), breaks = seq(0, 40, 10), expand = c(0,0)
@@ -93,8 +93,8 @@ fig_combine <-
          country=factor(country, levels=c("sweden", "japan"), labels=c("Sweden", "Japan")),
          group=case_when(status_start==status_end ~ "Remaining",
                          status_end==3 ~ "Death",
-                         status_start==1 ~ "Dementia incidence") %>%
-           factor(levels=c("Dementia incidence", "Death", "Remaining")),
+                         status_start==1 ~ "Dementia diagnosis") %>%
+           factor(levels=c("Dementia diagnosis", "Death", "Remaining")),
          status_start=factor(status_start),
          p=p*100) %>%
   {. ->> forlook} %>%
@@ -108,7 +108,7 @@ fig_combine <-
   labs(y="Probability, %", x="Age", fill="From", color="From", linetype="Country")+
   facet_grid2(sex~group, scales = "free", independent = "all") +
   scale_y_facet(
-    group %in% c("Dementia incidence"), limits = c(0, 10), breaks = seq(0, 10, 1), expand = c(0,0)
+    group %in% c("Dementia diagnosis"), limits = c(0, 10), breaks = seq(0, 10, 1), expand = c(0,0)
   ) +
   scale_y_facet(
     group %in% c("Death"), limits = c(0, 100), breaks = seq(0, 100, 20), expand = c(0,0)
