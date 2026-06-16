@@ -330,7 +330,110 @@ fig_share <- table4fig_total75_100 %>%
 fig2 <- fig_combine+free(fig_share, type = "label")+
   plot_layout(guides = 'collect', widths = c(1.0, 1)) & plot_annotation(tag_levels = "A") 
 
-ggsave(filename = "output/fig2.pdf", plot=fig2, width=12, height = 6)
+ggsave(filename = "output/fig2_le.pdf", plot=fig2, width=12, height = 6)
+
+# Life expectancy in individuals with and without dementia at age 75 and 85
+
+library(patchwork)
+table4fig75_85 <- combinedata %>% 
+  filter(start_age %in% c(75, 85)) %>%
+  mutate(expectancy=map2(.x=t, .y=data, 
+                         .f=~dtms_expectancy(dtms=trans,
+                                             matrix=.x,
+                                             start_distr=.y) %>% 
+                           as_tibble() |> 
+                           mutate(startstate=c("No dementia", "Dementia", "Total")))) %>% 
+  unnest(expectancy) %>% 
+  select(-c(t, data)) %>% 
+  pivot_longer(cols=c(N, C),
+               names_to="statetime") %>% 
+  mutate(statetime=factor(statetime,
+                          levels=c("N", "C"),
+                          labels=c("No dementia", "Dementia")),
+         startstate=factor(startstate,
+                           levels=c("Total", "No dementia", "Dementia"),
+                           labels=c("Total", "Without dementia", "With dementia")),
+         prop=value/TOTAL,
+         sex=factor(sex, levels=c("women", "men"), labels=c("Women", "Men"))) |> 
+  filter(!(startstate=="With dementia" & statetime=="No dementia")) |> 
+  filter(!(startstate=="Total" & start_age==75))
+# Figure for age 75
+table4fig75 <- table4fig75_85 %>% filter(start_age == 75)
+
+fig_75 <- ggplot(data=table4fig75, aes(x=sex, y=value, group=country, fill=statetime)) +
+  geom_bar(data=table4fig75 %>% filter(country=="japan"), aes(x=as.numeric(sex)-0.2), position="stack", stat="identity", alpha=0.5, width=0.2, colour = "black", linewidth=0.03) +
+  geom_text(data=table4fig75 %>% filter(country=="japan"), aes(x=as.numeric(sex)-0.2, label = round2(value, 1) %>% sprintf("%.*f", 1, .)), 
+            size = 5, hjust = 0.5, position = position_stack(vjust = 0.5), stat="identity") +
+  geom_bar(data=table4fig75 %>% filter(country=="sweden"), aes(x=as.numeric(sex)+0.2), position="stack", stat="identity", alpha=0.5, width=0.2, colour = "black", linewidth=0.03) +
+  geom_text(data=table4fig75 %>% filter(country=="sweden") %>% mutate(pos_y=if_else(statetime=="Dementia" & startstate!="With dementia", value+2.2, value)), aes(x=as.numeric(sex)+0.2, y=pos_y, label = round2(value, 1) %>% sprintf("%.*f", 1, .)), 
+            size = 5, hjust = 0.5, position = position_stack(vjust = 0.5), stat="identity") +
+  coord_flip(xlim = c(0.7, 2.3), ylim = c(0, 16), clip = 'off') +
+  facet_grid2(startstate ~ ., scales = "free", independent = "all") +
+  scale_y_continuous(
+    # limits=c(0, 16), 
+    expand = c(0,0), breaks = seq(0, 16, 2)) +
+  scale_x_continuous(breaks = seq(1, 2),
+                     labels = c("Women                ", "Men                 ")) +
+  scale_fill_manual(values = c("No dementia"="#4285F4", "Dementia"="#DB4437"),
+                    labels=c("No dementia", "Dementia")) +
+  labs(y="Remaining life expectancy at age 75", x=NULL, fill=NULL) +
+  annotate("text", label="Japan", x = c(0.8, 1.8), y = -3, size=5, hjust=0) +
+  annotate("text", label="Sweden", x = c(1.2, 2.2), y = -3, size=5, hjust=0) +
+  theme(
+    panel.grid.minor.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    axis.ticks.y=element_blank(),
+    strip.text = element_text(size = 14, colour = "black"),
+    plot.margin = unit(c(0.2,0.45,0.2,0.45), "cm")) +
+  annotate("segment", x=-Inf, xend=Inf, y=-Inf, yend=-Inf) +
+  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf)
+
+# Figure for age 85
+table4fig85 <- table4fig75_85 %>% filter(start_age == 85)
+
+fig_85 <- ggplot(data=table4fig85, aes(x=sex, y=value, group=country, fill=statetime)) +
+  geom_bar(data=table4fig85 %>% filter(country=="japan"), aes(x=as.numeric(sex)-0.2), position="stack", stat="identity", alpha=0.5, width=0.2, colour = "black", linewidth=0.03) +
+  geom_text(data=table4fig85 %>% filter(country=="japan"), aes(x=as.numeric(sex)-0.2, label = round2(value, 1) %>% sprintf("%.*f", 1, .)), 
+            size = 5, hjust = 0.5, position = position_stack(vjust = 0.5), stat="identity") +
+  geom_bar(data=table4fig85 %>% filter(country=="sweden"), aes(x=as.numeric(sex)+0.2), position="stack", stat="identity", alpha=0.5, width=0.2, colour = "black", linewidth=0.03) +
+  geom_text(data=table4fig85 %>% filter(country=="sweden") %>% mutate(pos_y=if_else(statetime=="Dementia" & startstate!="With dementia", value+1.5, value)), aes(x=as.numeric(sex)+0.2, y=pos_y, label = round2(value, 1) %>% sprintf("%.*f", 1, .)), 
+            size = 5, hjust = 0.5, position = position_stack(vjust = 0.5), stat="identity") +
+  coord_flip(xlim = c(0.7, 2.3), 
+             ylim = c(0, 10),
+             clip = 'off') +
+  facet_grid2(startstate ~ ., scales = "free", independent = "all") +
+  scale_y_continuous(
+    # limits=c(0, 10), 
+    expand = c(0,0), breaks = seq(0, 10, 2)) +
+  scale_x_continuous(breaks = seq(1, 2),
+                     labels = c("Women                 ", "Men                 ")) +
+  scale_fill_manual(values = c("No dementia"="#4285F4", "Dementia"="#DB4437"),
+                    labels=c("No dementia", "Dementia")) +
+  labs(y="Remaining life expectancy at age 85", x=NULL, fill=NULL) +
+  annotate("text", label="Japan", x = c(0.8, 1.8), y = -2, size=5, hjust=0) +
+  annotate("text", label="Sweden", x = c(1.2, 2.2), y = -2, size=5, hjust=0) +
+  theme(
+    panel.grid.minor.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    axis.ticks.y=element_blank(),
+    strip.text = element_text(size = 14, colour = "black"),
+    plot.margin = unit(c(0.2,0.45,0.2,0.45), "cm")) +
+  annotate("segment", x=-Inf, xend=Inf, y=-Inf, yend=-Inf) +
+  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf)
+
+# Combine with patchwork
+fig_75_85_combined <- (plot_spacer() + fig_75 + plot_layout(heights = c(1,2))) / fig_85 + 
+  plot_layout(ncol = 2, guides = "collect") & 
+  theme(legend.position = "bottom")
+
+# ggpreview(plot = fig_75_85_combined,
+#           width = 14,
+#           height = 8)
+ggsave(filename = "output/supfig4_75_85_combined.svg",
+       plot = fig_75_85_combined,
+       width = 14,
+       height = 8)
+
 
 # Restricting to population at Stockholm   --------------------------------
 
@@ -498,7 +601,7 @@ fig_combine <- ggplot(data=table4fig, aes(x=sex, y=value, group=country, fill=st
     strip.text = element_text(size = 12, colour = "black"),
     plot.margin = unit(c(0.2,0.45,0.2,0.45), "cm"))
 
-ggsave(filename = "output/supfig4_le_dementia_country_statetime_stockholm.pdf", plot=fig_combine, width=5, height = 3.5)
+ggsave(filename = "output/supfig5_le_dementia_country_statetime_stockholm.pdf", plot=fig_combine, width=5, height = 3.5)
 
 # Comparison with Human Mortality database --------------------------------
 

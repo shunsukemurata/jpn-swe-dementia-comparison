@@ -209,7 +209,7 @@ decomp_all %>%
   stylable()
 
 fig <- decomp_all %>% 
-  filter(base=="Total") %>% 
+  filter(base=="Total") %>%
   select(bootid, sex, base, age=age_int, decomp_component, total_dif=TOTAL_dif) %>% 
   summarise(total_dif=sum(total_dif),
             .by=c(bootid, sex, base, decomp_component)) %>% 
@@ -224,19 +224,40 @@ fig <- decomp_all %>%
   bind_rows(residual4fig %>% 
               select(sex, total_dif=residual, conf.low, conf.high) %>% 
               mutate(decomp_component="residual")) %>% 
-  select(-bootid) %>% 
+  bind_rows(read_rds("intermediate/le_dementia_statetime_boottable.rds") %>% 
+              filter(basestate=="Total" & statetime=="Total") %>% 
+              pivot_wider(id_cols=c(bootid, sex),
+                          names_from=country,
+                          values_from=value) %>% 
+              mutate(total_dif=japan-sweden) %>% 
+              {.->>restore} %>% 
+              filter(bootid==0) %>% 
+              left_join(restore %>% 
+                          filter(bootid!=0) %>% 
+                          summarise(conf.low=quantile(total_dif, probs=0.025),
+                                    conf.high=quantile(total_dif, probs=0.975),
+                                    .by=sex)) %>% 
+              select(sex, total_dif, conf.low, conf.high) |> 
+              mutate(decomp_component="total")) |> 
+  select(-c(bootid, base)) %>% 
   mutate(sex=factor(sex, levels=c("men", "women"), labels=c("Men", "Women")),
-         decomp_component=factor(decomp_component, levels=c("dementia incidence", "no dementia mortality", "dementia mortality", "residual"))) %>% 
+         decomp_component=factor(decomp_component, levels=c("total", "dementia incidence", "no dementia mortality", "dementia mortality", "residual"))) %>% 
+  arrange(sex, decomp_component) |> 
+  mutate(x=c(1.2, 2, 2.5, 3, 3.5,  5.7, 6.5,7,7.5,8)) %>% 
   ggplot(data=.)+
   geom_hline(yintercept = 0, linewidth=0.5, linetype="dashed", color="black")+
-  geom_bar(aes(y=total_dif, x=sex, fill=decomp_component), stat = "identity", position=position_dodge(0.6), width=0.5) +
-  geom_errorbar(aes(ymax=conf.low, ymin=conf.high, x=sex, group=decomp_component), position=position_dodge(0.6), width=0.1) +
-  scale_y_continuous(breaks=seq(-1, 1.5, 0.5), 
-                     minor_breaks = seq(-1, 1.4, 0.1),
-                     limits = c(-1,1.6), expand = c(0,0)) +
-  scale_fill_manual(values = c("dementia incidence"="#F4B400", "no dementia mortality"="#4285F4", "dementia mortality"="#DB4437", "residual"="grey"), #"Total"="grey",
-                    breaks=c("dementia incidence", "no dementia mortality", "dementia mortality", "residual"),
-                    labels = c("Dementia risk", "No dementia mortality risk", "Dementia mortality risk", "Residual")) + #"Total", 
+  geom_bar(aes(y=total_dif, x=x, fill=decomp_component), stat = "identity", width=0.4) +
+  geom_errorbar(aes(ymax=conf.low, ymin=conf.high, x=x, group=decomp_component), position=position_dodge(0.6), width=0.1) +
+  scale_x_continuous(
+    breaks = c(Men = 2.2, Women = 6.7),
+    labels = c("Men", "Women")
+  ) +
+  scale_y_continuous(breaks=seq(-1, 2, 0.5), 
+                     minor_breaks = seq(-1, 2, 0.1),
+                     limits = c(-1,2), expand = c(0,0)) +
+  scale_fill_manual(values = c("total"="#525252", "dementia incidence"="#F4B400", "no dementia mortality"="#4285F4", "dementia mortality"="#DB4437", "residual"="grey"), #"Total"="grey",
+                    breaks=c("total", "dementia incidence", "no dementia mortality", "dementia mortality", "residual"),
+                    labels = c("Life expectancy", "Dementia risk", "Mortality risk without dementia", "Mortality risk with dementia", "Residual")) + #"Total", 
   labs(y="Difference, years\n (Japan - Sweden)", x=NULL, fill=NULL)+
   theme(axis.title = element_text(colour = "black", size = 12),
         axis.text = element_text(colour = "black", size = 10, vjust = 0.5, hjust = 0.5, angle = 0),
@@ -246,7 +267,8 @@ fig <- decomp_all %>%
         legend.text = element_text(colour = "black", size = 11))+
   guides(fill=guide_legend(nrow=3,byrow=TRUE))
 
-ggsave(filename = "output/fig3_decomposition.pdf", plot=fig, width=5, height = 5)
+ggsave(filename = "output/fig3_decomposition.pdf", plot=fig, width=6, height = 5)
+# ggsave(filename = "output/fig3_decomposition.svg", plot=fig, width=6, height = 5)
 
 
 fig <- decomp_all %>% 
@@ -272,12 +294,13 @@ fig <- decomp_all %>%
   labs(y="Difference, year\n (Japan − Sweden)", x="Age", color=NULL, fill=NULL) +
   scale_color_manual(values = c("dementia incidence"="#F4B400", "no dementia mortality"="#4285F4", "dementia mortality"="#DB4437"), #"Total"="grey",
                      breaks=c("dementia incidence", "no dementia mortality", "dementia mortality"),
-                     labels = c("Dementia risk", "No dementia mortality risk", "Dementia mortality risk")) + 
+                     labels = c("Dementia risk", "Mortality risk without dementia", "Mortality risk with dementia")) + 
   scale_fill_manual(values = c("dementia incidence"="#F4B400", "no dementia mortality"="#4285F4", "dementia mortality"="#DB4437"), #"Total"="grey",
                     breaks=c("dementia incidence", "no dementia mortality", "dementia mortality"),
-                    labels = c("Dementia risk", "No dementia mortality risk", "Dementia mortality risk")) + 
+                    labels = c("Dementia risk", "Mortality risk without dementia", "Mortality risk with dementia")) + 
   theme(axis.line.x=element_blank(),
         axis.ticks.x=element_blank())+
   facet_grid2(.~sex, scales = "free_y", independent = "y")
 
-ggsave(filename = "output/supfig5_agedecomposition.pdf", plot=fig, width=8, height =4)
+# ggsave(filename = "output/supfig5_agedecomposition.pdf", plot=fig, width=8, height =4)
+ggsave(filename = "output/supfig7_agedecomposition.svg", plot=fig, width=8, height =4)

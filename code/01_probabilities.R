@@ -47,13 +47,13 @@ fig_combine <- read_rds("intermediate/gam_smoothed_probability_boot.rds") %>%
                     levels=c("men", "women"),
                     labels=c("Men", "Women")),
          country=factor(country, levels=c("sweden", "japan"), labels=c("Sweden", "Japan")),
-         group=case_when(status_start==status_end ~ "Remaining",
+         group=case_when(status_start==status_end ~ "Remaining in state",
                          status_end==3 ~ "Death",
                          status_start==1 ~ "Dementia diagnosis") %>%
-           factor(levels=c("Dementia diagnosis", "Death", "Remaining")),
+           factor(levels=c("Dementia diagnosis", "Death", "Remaining in state")),
          status_start=factor(status_start),
-         conf.low=case_when(conf.low<0 & group!="Remaining" ~ 0,
-                            conf.low<40 & group=="Remaining" ~ 40,
+         conf.low=case_when(conf.low<0 & group!="Remaining in state" ~ 0,
+                            conf.low<40 & group=="Remaining in state" ~ 40,
                             TRUE ~ conf.low),
          conf.high=case_when(group=="Death" & conf.high>40 ~ 40, 
                              group=="Dementia diagnosis" & conf.high>8 ~ 8,
@@ -62,12 +62,13 @@ fig_combine <- read_rds("intermediate/gam_smoothed_probability_boot.rds") %>%
   ggplot(data=., aes(y=p, x=age, group=paste0(status_start, country), linetype=country)) +
   geom_line(aes(y=p, color=status_start), linewidth=0.5, alpha=1) +
   geom_ribbon(aes(ymin=conf.low, ymax=conf.high, fill=status_start), alpha=0.2) +
-  scale_x_continuous(breaks = seq(75, 100, 5), limits=c(75, 100), expand = c(0,0))+
+  scale_x_continuous(breaks = seq(75, 100, 5), limits=c(75, 100), expand = c(0,0),
+                     minor_breaks = NULL)+
   scale_fill_manual(values = c("1"="#4285F4", "2"="#DB4437"),
                     labels = c("No dementia", "Dementia")) +
   scale_color_manual(values = c("1"="#4285F4", "2"="#DB4437"),
                      labels = c("No dementia", "Dementia")) +
-  labs(y="Probability, %", x="Age", fill="From", color="From", linetype="Country")+
+  labs(y="Transition probability, %", x="Age", fill="From", color="From", linetype="Country")+
   facet_grid2(sex~group, scales = "free", independent = "all") +
   scale_y_facet(
     group %in% c("Dementia diagnosis"), limits = c(0, 8), breaks = seq(0, 8, 1), expand = c(0,0)
@@ -76,12 +77,35 @@ fig_combine <- read_rds("intermediate/gam_smoothed_probability_boot.rds") %>%
     group %in% c("Death"), limits = c(0, 40), breaks = seq(0, 40, 10), expand = c(0,0)
   )+
   scale_y_facet(
-    group %in% c("Remaining"), limits = c(40, 100), breaks = seq(40, 100, 10), expand = c(0,0)
+    group %in% c("Remaining in state"), limits = c(40, 100), breaks = seq(40, 100, 10), expand = c(0,0)
   )+
   annotate("segment", x=-Inf, xend=Inf, y=-Inf, yend=-Inf)+
-  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf)
+  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf) +
+  theme_bw() +
+  theme(title =element_text(size=12),
+        axis.title.x = element_text(colour = "black", size = 12),
+        axis.title.y = element_text(colour = "black", size = 12),
+        axis.text.x = element_text(colour = "black", size = 10, vjust = 0.5, hjust = 0.5, angle = 0),
+        axis.text.y = element_text(colour = "black", size = 10, hjust = 1),
+        axis.line = element_line(colour = "black", linewidth = rel(1)),
+        strip.text = element_text(size = 12, colour = "black"),
+        strip.background=element_blank(),
+        legend.position = c(0.01, 0.99),  
+        legend.justification = c(0, 1),
+        legend.background = element_rect(fill = "white", color = "white", linewidth = 0),
+        legend.text = element_text(colour = "black", size = 9),
+        legend.title = element_text(colour = "black", size = 10),
+        legend.box = "horizontal",  
+        legend.spacing.x = unit(-0.2, "cm"),
+        legend.box.background = element_blank(),
+        legend.axis.line = element_blank(),
+        panel.border = element_blank(),
+        panel.background = element_rect(fill='transparent'),
+        plot.background = element_rect(fill='transparent', color=NA),
+        plot.margin = unit(c(0.2,0.2,0.2,0.45), "cm"))
 
-ggsave(filename = "output/fig1_smooth_probability_dementia_country.pdf", plot=fig_combine, width=8, height = 6)
+# ggpreview(plot=fig_combine, width=8, height = 6)
+ggsave(filename = "output/supfig2_smooth_probability_dementia_country.svg", plot=fig_combine, width=8, height = 6)
 
 fig_combine <-
   read_rds("intermediate/aggregtedData_dementia_boot_bothcountry.rds") %>%
@@ -91,21 +115,22 @@ fig_combine <-
                     levels=c("men", "women"),
                     labels=c("Men", "Women")),
          country=factor(country, levels=c("sweden", "japan"), labels=c("Sweden", "Japan")),
-         group=case_when(status_start==status_end ~ "Remaining",
+         group=case_when(status_start==status_end ~ "Remaining in state",
                          status_end==3 ~ "Death",
                          status_start==1 ~ "Dementia diagnosis") %>%
-           factor(levels=c("Dementia diagnosis", "Death", "Remaining")),
+           factor(levels=c("Dementia diagnosis", "Death", "Remaining in state")),
          status_start=factor(status_start),
          p=p*100) %>%
   {. ->> forlook} %>%
   ggplot(data=., aes(y=p, x=age, group=paste0(status_start, country), linetype=country)) +
   geom_line(aes(color=status_start), linewidth=0.5) +
-  scale_x_continuous(breaks = seq(75, 105, 5), expand = c(0,0))+
+  scale_x_continuous(breaks = seq(75, 105, 5), expand = c(0,0),
+                     minor_breaks = NULL)+
   scale_fill_manual(values = c("1"="#4285F4", "2"="#DB4437"),
                     labels = c("No dementia", "Dementia")) +
   scale_color_manual(values = c("1"="#4285F4", "2"="#DB4437"),
                      labels = c("No dementia", "Dementia")) +
-  labs(y="Probability, %", x="Age", fill="From", color="From", linetype="Country")+
+  labs(y="Transition probability, %", x="Age", fill="From", color="From", linetype="Country")+
   facet_grid2(sex~group, scales = "free", independent = "all") +
   scale_y_facet(
     group %in% c("Dementia diagnosis"), limits = c(0, 10), breaks = seq(0, 10, 1), expand = c(0,0)
@@ -114,11 +139,33 @@ fig_combine <-
     group %in% c("Death"), limits = c(0, 100), breaks = seq(0, 100, 20), expand = c(0,0)
   )+
   scale_y_facet(
-    group %in% c("Remaining"), limits = c(0, 100), breaks = seq(0, 100, 20), expand = c(0,0)
+    group %in% c("Remaining in state"), limits = c(0, 100), breaks = seq(0, 100, 20), expand = c(0,0)
   )+
   annotate("segment", x=-Inf, xend=Inf, y=-Inf, yend=-Inf)+
-  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf)
-ggsave(filename = "output/supfig2_observed_probability_dementia_country.pdf", plot=fig_combine, width=8, height = 6)
+  annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf) +
+  theme_bw() +
+  theme(title =element_text(size=12),
+        axis.title.x = element_text(colour = "black", size = 12),
+        axis.title.y = element_text(colour = "black", size = 12),
+        axis.text.x = element_text(colour = "black", size = 10, vjust = 0.5, hjust = 0.5, angle = 0),
+        axis.text.y = element_text(colour = "black", size = 10, hjust = 1),
+        axis.line = element_line(colour = "black", linewidth = rel(1)),
+        strip.text = element_text(size = 12, colour = "black"),
+        strip.background=element_blank(),
+        legend.position = c(0.01, 0.47),  
+        legend.justification = c(0, 1),
+        legend.background = element_rect(fill = "white", color = "white", linewidth = 0),
+        legend.text = element_text(colour = "black", size = 9),
+        legend.title = element_text(colour = "black", size = 10),
+        legend.box = "horizontal",  
+        legend.spacing.x = unit(-0.2, "cm"),
+        legend.box.background = element_blank(),
+        legend.axis.line = element_blank(),
+        panel.border = element_blank(),
+        panel.background = element_rect(fill='transparent'),
+        plot.background = element_rect(fill='transparent', color=NA),
+        plot.margin = unit(c(0.2,0.2,0.2,0.45), "cm"))
+ggsave(filename = "output/supfig3_observed_probability_dementia_country.svg", plot=fig_combine, width=8, height = 6)
 
 # Prevalence    -----------------------------------------------------------
 
@@ -163,7 +210,7 @@ fig_prev <- bootdata4prev %>%
   scale_color_manual(values = c("Sweden"="#FFCD00", "Japan"="#BC002D"))+
   annotate("segment", x=-Inf, xend=-Inf, y=-Inf, yend=Inf)
 
-ggsave(filename = "output/supfig3_prevalence_dementia.pdf", plot=fig_prev, width=6, height = 4)
+ggsave(filename = "output/fig1_prevalence_dementia.pdf", plot=fig_prev, width=6, height = 4)
 
 # Lifetime risk -----------------------------------------------------------
 
